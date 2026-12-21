@@ -67,6 +67,7 @@ import com.josefo.screenrec.backend.config.RecordingPreferences
 import com.josefo.screenrec.backend.model.AudioSource
 import com.josefo.screenrec.backend.model.FpsPreset
 import com.josefo.screenrec.backend.model.OutputFormat
+import com.josefo.screenrec.backend.model.ProcessPriority
 import com.josefo.screenrec.backend.model.RecordingConfig
 import com.josefo.screenrec.backend.model.RecordingState
 import com.josefo.screenrec.backend.model.ResolutionPreset
@@ -168,6 +169,25 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
                 }
             }
             item { BitrateCard(config, viewModel) }
+            item {
+                SectionCard(
+                    title = "Prioridad del proceso",
+                    subtitle = "Prioridad de CPU (nice) para scrcpy, FFmpeg y la app durante la grabación.",
+                ) {
+                    ChoiceChips(
+                        options = ProcessPriority.entries,
+                        selected = config.processPriority,
+                        label = { "${it.label} (${it.niceValue})" },
+                        onSelect = { value -> viewModel.updateConfig { it.copy(processPriority = value) } },
+                    )
+                    Text(
+                        text = "Muy alta = nice -10 (recomendado, intenta dar más CPU); muy baja = nice 10. " +
+                            "Si el sistema no permite subir la prioridad, la grabación continúa con la prioridad heredada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             item {
                 SectionCard(title = "Audio", subtitle = "Fuente y calidad del sonido") {
                     Label("Fuente")

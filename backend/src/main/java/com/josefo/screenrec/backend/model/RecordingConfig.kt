@@ -26,6 +26,14 @@ enum class AudioSource(val label: String, val scrcpyValue: String) {
     NONE("Sin audio", "none"),
 }
 
+enum class ProcessPriority(val label: String, val niceValue: Int) {
+    VERY_HIGH("Muy alta", -10),
+    HIGH("Alta", -5),
+    NORMAL("Normal", 0),
+    LOW("Baja", 5),
+    VERY_LOW("Muy baja", 10),
+}
+
 enum class OutputFormat(
     val label: String,
     val extension: String,
@@ -60,6 +68,7 @@ data class RecordingConfig(
     val audioBitrateKbps: Int = 128,
     val audioSource: AudioSource = AudioSource.PLAYBACK,
     val outputFormat: OutputFormat = OutputFormat.MKV_CONVERT_MP4,
+    val processPriority: ProcessPriority = ProcessPriority.VERY_HIGH,
 ) {
     fun summary(): String =
         "${resolution.label} • ${fps.value}fps • ${videoCodec.label} • ${outputFormat.label}"

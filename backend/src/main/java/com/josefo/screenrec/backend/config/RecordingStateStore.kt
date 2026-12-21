@@ -9,7 +9,9 @@ class RecordingStateStore(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun save(state: RecordingState) {
-        val editor = prefs.edit()
+        // Start from a clean snapshot so fields from a previous state (for
+        // example an old error message) do not leak into the new state.
+        val editor = prefs.edit().clear()
         when (state) {
             RecordingState.Idle -> {
                 editor.putString(KEY_TYPE, TYPE_IDLE)

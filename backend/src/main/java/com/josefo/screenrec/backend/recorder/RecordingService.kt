@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -18,9 +19,10 @@ import com.josefo.screenrec.backend.R
 import com.josefo.screenrec.backend.ScreenRecorder
 import com.josefo.screenrec.backend.media.MediaStorePublisher
 import com.josefo.screenrec.backend.media.MkvRemuxer
-import com.josefo.screenrec.backend.model.OutputFormat
+import com.josefo.screenrec.backend.media.OutputFinalizerFactory
 import com.josefo.screenrec.backend.model.RecordingConfig
 import com.josefo.screenrec.backend.model.RecordingState
+import com.josefo.screenrec.backend.priority.ProcessPriorityManager
 import com.josefo.screenrec.backend.scrcpy.ScrcpyEngine
 import com.josefo.screenrec.backend.tools.BundledTools
 import kotlinx.coroutines.CancellationException
@@ -56,6 +58,8 @@ class RecordingService : Service() {
     private val logLock = Any()
     private val logLines = ArrayDeque<String>()
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var appNiceBeforeRecording: Int? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -98,6 +102,8 @@ class RecordingService : Service() {
             return
         }
         acquireWakeLock()
+        appNiceBeforeRecording = ProcessPriorityManager.currentProcessNice()
+        ProcessPriorityManager.applyToCurrentProcess(screenRecorder.config.value.processPriority)
         recordJob = serviceScope.launch { runRecording() }
     }
 
@@ -127,6 +133,7 @@ class RecordingService : Service() {
         } else if (recordJob?.isActive != true) {
             screenRecorder.updateState(RecordingState.Idle)
             releaseWakeLock()
+            resetProcessPriority()
             stopForegroundCompat()
             stopSelf()
         }
@@ -208,6 +215,7 @@ class RecordingService : Service() {
             activeSession = null
             runCatching { readerJob?.cancel() }
             releaseWakeLock()
+            resetProcessPriority()
             stopForegroundCompat()
             recordJob = null
             stopSelf()
@@ -256,57 +264,8 @@ class RecordingService : Service() {
         logLines.takeLast(lines).joinToString("\n")
     }
 
-    private suspend fun finalizeAndPublish(file: File, config: RecordingConfig): Result<String> {
-        return try {
-            if (!file.isFile) {
-                return Result.failure(IllegalStateException("No se encontró el archivo grabado"))
-            }
-            var outputFile = file
-            var displayName = file.name
-            var mimeType = if (config.outputFormat == OutputFormat.MP4_DIRECT) {
-                "video/mp4"
-            } else {
-                "video/x-matroska"
-            }
-
-            if (config.outputFormat.convertToMp4) {
-                val tmpMp4 = File(file.parentFile, "${file.nameWithoutExtension}.tmp.mp4")
-                val converted = remuxer.remuxToMp4(
-                    file,
-                    tmpMp4,
-                    config.videoCodec,
-                    config.audioBitrateKbps,
-                )
-                if (converted.isFailure) {
-                    val fallback = publisher.publish(file, file.name, "video/x-matroska")
-                    val published = fallback.getOrThrow()
-                    runCatching { file.delete() }
-                    return Result.failure(
-                        IllegalStateException(
-                            "No se pudo convertir a MP4; se guardó el MKV en ${published.displayPath}. " +
-                                (converted.exceptionOrNull()?.message ?: ""),
-                        ),
-                    )
-                }
-                val finalMp4 = File(file.parentFile, "${file.nameWithoutExtension}.mp4")
-                if (finalMp4.exists()) finalMp4.delete()
-                if (!tmpMp4.renameTo(finalMp4)) {
-                    tmpMp4.copyTo(finalMp4, overwrite = true)
-                    tmpMp4.delete()
-                }
-                outputFile = finalMp4
-                displayName = finalMp4.name
-                mimeType = "video/mp4"
-            }
-
-            val published = publisher.publish(outputFile, displayName, mimeType).getOrThrow()
-            runCatching { outputFile.delete() }
-            if (outputFile != file) runCatching { file.delete() }
-            Result.success(published.displayPath)
-        } catch (t: Throwable) {
-            Result.failure(IllegalStateException(t.message ?: "No se pudo guardar la grabación", t))
-        }
-    }
+    private suspend fun finalizeAndPublish(file: File, config: RecordingConfig): Result<String> =
+        OutputFinalizerFactory.create(config.outputFormat, publisher, remuxer).finalize(file, config)
 
     private fun buildNotification(state: RecordingState): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -401,8 +360,22 @@ class RecordingService : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ScreenRec:recording").apply {
             setReferenceCounted(false)
-            acquire(10 * 60 * 60 * 1000L)
+            acquire()
         }
+        // Keep the Wi-Fi radio awake as well, mirroring the old wake lock
+        // helper: CPU + Wi-Fi stay held from start until finalize/publish ends.
+        wifiLock = runCatching {
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "ScreenRec:wifi")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.onFailure { Log.w(TAG, "No se pudo adquirir WifiLock", it) }.getOrNull()
+        Log.i(
+            TAG,
+            "Wake locks activos: cpu=${wakeLock?.isHeld == true} wifi=${wifiLock?.isHeld == true}",
+        )
     }
 
     private fun releaseWakeLock() {
@@ -410,11 +383,22 @@ class RecordingService : Service() {
             runCatching { if (lock.isHeld) lock.release() }
         }
         wakeLock = null
+        wifiLock?.let { lock ->
+            runCatching { if (lock.isHeld) lock.release() }
+        }
+        wifiLock = null
+    }
+
+    private fun resetProcessPriority() {
+        val previous = appNiceBeforeRecording ?: return
+        appNiceBeforeRecording = null
+        ProcessPriorityManager.restoreCurrentProcessNice(previous)
     }
 
     override fun onDestroy() {
         runCatching { activeSession?.let { screenRecorder.engine.forceStop(it) } }
         releaseWakeLock()
+        resetProcessPriority()
         serviceScope.cancel()
         super.onDestroy()
     }

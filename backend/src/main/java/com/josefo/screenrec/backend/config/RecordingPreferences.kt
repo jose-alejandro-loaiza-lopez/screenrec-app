@@ -7,6 +7,7 @@ import android.view.WindowManager
 import com.josefo.screenrec.backend.model.AudioSource
 import com.josefo.screenrec.backend.model.FpsPreset
 import com.josefo.screenrec.backend.model.OutputFormat
+import com.josefo.screenrec.backend.model.ProcessPriority
 import com.josefo.screenrec.backend.model.RecordingConfig
 import com.josefo.screenrec.backend.model.ResolutionPreset
 import com.josefo.screenrec.backend.model.VideoCodec
@@ -40,6 +41,10 @@ class RecordingPreferences(context: Context) {
         },
         audioSource = enumOrDefault(prefs.getString(KEY_ASOURCE, null), AudioSource.PLAYBACK),
         outputFormat = enumOrDefault(prefs.getString(KEY_FORMAT, null), OutputFormat.MKV_CONVERT_MP4),
+        processPriority = enumOrDefault(
+            prefs.getString(KEY_PRIORITY, null),
+            ProcessPriority.VERY_HIGH,
+        ),
     )
 
     private fun save(config: RecordingConfig) {
@@ -51,6 +56,7 @@ class RecordingPreferences(context: Context) {
             .putInt(KEY_ABITRATE, config.audioBitrateKbps)
             .putString(KEY_ASOURCE, config.audioSource.name)
             .putString(KEY_FORMAT, config.outputFormat.name)
+            .putString(KEY_PRIORITY, config.processPriority.name)
             .apply()
     }
 
@@ -68,6 +74,7 @@ class RecordingPreferences(context: Context) {
         private const val KEY_ABITRATE = "audio_bitrate_kbps"
         private const val KEY_ASOURCE = "audio_source"
         private const val KEY_FORMAT = "output_format"
+        private const val KEY_PRIORITY = "process_priority"
 
         val AUDIO_BITRATES = listOf(128, 256, 320)
     }

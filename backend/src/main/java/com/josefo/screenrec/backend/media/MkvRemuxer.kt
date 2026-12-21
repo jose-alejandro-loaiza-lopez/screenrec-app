@@ -1,7 +1,9 @@
 package com.josefo.screenrec.backend.media
 
 import android.content.Context
+import com.josefo.screenrec.backend.model.ProcessPriority
 import com.josefo.screenrec.backend.model.VideoCodec
+import com.josefo.screenrec.backend.priority.ProcessPriorityManager
 import com.josefo.screenrec.backend.tools.BundledTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +17,7 @@ class MkvRemuxer(private val context: Context) {
         output: File,
         codec: VideoCodec,
         audioBitrateKbps: Int,
+        priority: ProcessPriority,
     ): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
@@ -40,7 +43,8 @@ class MkvRemuxer(private val context: Context) {
                 }
                 args += listOf("-movflags", "+faststart", output.absolutePath)
 
-                val process = ProcessBuilder(args).apply {
+                val command = ProcessPriorityManager.prioritizedCommand(args, priority)
+                val process = ProcessBuilder(command).apply {
                     environment().clear()
                     environment().putAll(BundledTools.baseEnv(context))
                     redirectErrorStream(true)

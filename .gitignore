@@ -12,3 +12,4 @@ build/
 .cxx/
 *.keystore
 *.jks
+keystore.properties
