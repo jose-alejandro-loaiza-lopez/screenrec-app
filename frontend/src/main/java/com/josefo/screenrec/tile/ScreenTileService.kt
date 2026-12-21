@@ -19,24 +19,80 @@ class ScreenTileService : TileService() {
 
     override fun onClick() {
         val recorder = ScreenRecorder.getInstance(this)
-        val targetRecording = !recorder.state.value.isActive
-        updateTile(if (targetRecording) RecordingState.Starting() else RecordingState.Stopping(0L, ""))
-        if (targetRecording) recorder.start() else recorder.stop()
+        when (val state = recorder.state.value) {
+            is RecordingState.Starting, is RecordingState.Recording -> {
+                updateTile(
+                    RecordingState.Stopping(
+                        startedAtMillis = when (state) {
+                            is RecordingState.Recording -> state.startedAtMillis
+                            is RecordingState.Starting -> state.startedAtMillis
+                            else -> 0L
+                        },
+                        outputPath = (state as? RecordingState.Recording)?.outputPath.orEmpty(),
+                    ),
+                )
+                recorder.stop()
+            }
+            is RecordingState.Stopping -> Unit
+            else -> {
+                updateTile(RecordingState.Starting())
+                recorder.start()
+            }
+        }
         collapsePanel()
     }
 
     private fun updateTile(state: RecordingState) {
         val tile = qsTile ?: return
-        val active = state.isActive
+        val config = ScreenRecorder.getInstance(this).config.value
+        val configSummary = "${config.resolution.label} • ${config.fps.value}fps • ${config.videoCodec.label}"
+        val (active, label, description, subtitle) = when (state) {
+            RecordingState.Idle -> TileVisual(
+                active = false,
+                label = "Grabar pantalla",
+                description = "Grabar pantalla",
+                subtitle = configSummary,
+            )
+            is RecordingState.Starting -> TileVisual(
+                active = true,
+                label = "Iniciando…",
+                description = "Iniciando grabación de pantalla",
+                subtitle = "Conectando ADB…",
+            )
+            is RecordingState.Recording -> TileVisual(
+                active = true,
+                label = "Grabando pantalla",
+                description = "Grabando pantalla, toca para detener",
+                subtitle = configSummary,
+            )
+            is RecordingState.Stopping -> TileVisual(
+                active = true,
+                label = "Deteniendo…",
+                description = "Deteniendo grabación de pantalla",
+                subtitle = "Guardando archivo…",
+            )
+            is RecordingState.Error -> TileVisual(
+                active = false,
+                label = "Grabar pantalla",
+                description = "Error de grabación, toca para reintentar",
+                subtitle = "Error: revisa ADB",
+            )
+        }
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (active) "Grabando pantalla" else "Grabar pantalla"
-        tile.contentDescription = if (active) "Detener grabación" else "Grabar pantalla"
+        tile.label = label
+        tile.contentDescription = description
         if (Build.VERSION.SDK_INT >= 30) {
-            val config = ScreenRecorder.getInstance(this).config.value
-            tile.subtitle = "${config.resolution.label} • ${config.fps.value}fps • ${config.videoCodec.label}"
+            tile.subtitle = subtitle
         }
         tile.updateTile()
     }
+
+    private data class TileVisual(
+        val active: Boolean,
+        val label: String,
+        val description: String,
+        val subtitle: String,
+    )
 
     private fun collapsePanel() {
         try {

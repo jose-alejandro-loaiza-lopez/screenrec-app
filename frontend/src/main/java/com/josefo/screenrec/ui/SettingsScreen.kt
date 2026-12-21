@@ -71,6 +71,7 @@ import com.josefo.screenrec.backend.model.RecordingConfig
 import com.josefo.screenrec.backend.model.RecordingState
 import com.josefo.screenrec.backend.model.ResolutionPreset
 import com.josefo.screenrec.backend.model.VideoCodec
+import com.josefo.screenrec.backend.tools.BundledTools
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -416,7 +417,8 @@ private fun BitrateCard(config: RecordingConfig, viewModel: SettingsViewModel) {
 private fun AdbCard(adbStatus: AdbUiStatus, onCheckAdb: () -> Unit) {
     SectionCard(
         title = "Conexión ADB",
-        subtitle = "scrcpy usa ADB local en 127.0.0.1:5555 o el puerto activo del sistema.",
+        subtitle = "La app usa su propio servidor adb interno en el puerto ${BundledTools.ADB_SERVER_PORT} " +
+            "y se conecta al ADB TCP del dispositivo (normalmente 127.0.0.1:5555).",
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -437,7 +439,7 @@ private fun AdbCard(adbStatus: AdbUiStatus, onCheckAdb: () -> Unit) {
                     text = when (adbStatus) {
                         AdbUiStatus.Unknown -> "Sin comprobar"
                         AdbUiStatus.Checking -> "Comprobando…"
-                        is AdbUiStatus.Connected -> "Conectado (${adbStatus.serial})"
+                        is AdbUiStatus.Connected -> "Dispositivo ADB: ${adbStatus.serial}"
                         is AdbUiStatus.Error -> "No disponible"
                     },
                     style = MaterialTheme.typography.titleSmall,

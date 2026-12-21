@@ -33,12 +33,15 @@ El repositorio está dividido en dos módulos:
   - **MP4 directo**: graba directamente en MP4 (`--audio-codec=aac`).
   - **MKV sin convertir**: conserva el MKV original.
 - Guardado en `/sdcard/DCIM/ScreenRecorder` con registro en MediaStore (`video/mp4` o `video/x-matroska`).
-- Tile de Configuración rápida y notificación persistente con acción **Detener** (también funciona desde la pantalla de bloqueo/QS).
+- Tile de Configuración rápida con estado visible (**Iniciando… / Grabando pantalla / Deteniendo…**) y notificación persistente con acción **Detener**.
+- El temporizador de la UI empieza en `00:00:00` en cuanto scrcpy abre el archivo de grabación (no cuando se lanza el proceso).
 
 ## Requisitos en el dispositivo
 
 - Android 9+ (API 29+, compilado con SDK 36).
 - **ADB por TCP activo** en el dispositivo (`127.0.0.1:5555` o el puerto de `service.adb.tcp.port`). En HyperOS/MIUI suele requerir activar *Depuración inalámbrica* / *Depuración USB (configuración de seguridad)* según el equipo.
+
+> **Sobre los puertos:** `5555` es el puerto de **adbd** en el dispositivo (por eso la app muestra el serial `127.0.0.1:5555`). El puerto `5038` es el **servidor adb interno de la app** (`ANDROID_ADB_SERVER_PORT`), es decir, el canal local entre el cliente adb embebido y scrcpy; no es el puerto de depuración del teléfono.
 - La primera vez que la app inicia una grabación (o se prueba la conexión ADB), su propio servidor adb genera una clave nueva y Android muestra el diálogo **«¿Permitir depuración por USB?»**. Pulsa **Aceptar** (la casilla *Permitir siempre desde esta computadora* ya viene marcada). La clave queda guardada en la app (`files/.android/adbkey`) y no vuelve a pedirse.
 
 La app **no usa Termux**: incluye en el APK el cliente scrcpy, `scrcpy-server`, adb y sus librerías, además de un FFmpeg mínimo para la conversión.

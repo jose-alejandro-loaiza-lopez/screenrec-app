@@ -143,7 +143,6 @@ class RecordingService : Service() {
                 return
             }
 
-            val startedAt = System.currentTimeMillis()
             val extension = config.outputFormat.extension
             val fileName = "scrcpy-${ScrcpyEngine.timestamp()}.$extension"
             val file = File(BundledTools.stagingDir(this), fileName)
@@ -154,7 +153,7 @@ class RecordingService : Service() {
             activeSession = session
             readerJob = serviceScope.launch { readSessionOutput(session) }
 
-            val started = waitForRecordingStart(session, 3_000L)
+            val started = waitForRecordingStart(session, 8_000L)
             if (stopRequested) {
                 screenRecorder.engine.stop(session)
             }
@@ -165,6 +164,9 @@ class RecordingService : Service() {
                 return
             }
 
+            // Start the visible timer when recording really starts (00:00:00),
+            // not when the process was spawned.
+            val startedAt = System.currentTimeMillis()
             screenRecorder.updateState(RecordingState.Recording(startedAt, file.name))
             updateNotification()
 
@@ -218,10 +220,13 @@ class RecordingService : Service() {
             if (recordingStarted) return true
             if (stopRequested) return recordingStarted
             if (!session.process.isAlive) return recordingStarted
-            // scrcpy's client logs may be block-buffered when stdout is a pipe,
-            // so also detect the first bytes written to the output file.
-            if (session.outputFile.isFile && session.outputFile.length() > 0L) return true
-            delay(100L)
+            // scrcpy creates the output file as soon as its recorder starts.
+            // Do not wait for the first bytes: on static screens the muxer
+            // buffer can delay them for several seconds even though recording
+            // is already running. Also, client logs may be block-buffered when
+            // stdout is a pipe.
+            if (session.outputFile.isFile) return true
+            delay(50L)
         }
         return recordingStarted || session.process.isAlive
     }
