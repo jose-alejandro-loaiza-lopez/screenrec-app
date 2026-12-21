@@ -1,19 +1,76 @@
 # ScreenRec App
 
-Aplicación Android independiente para grabar pantalla usando **scrcpy** como motor, sin depender de Termux.
+Aplicación Android independiente para grabar pantalla usando **scrcpy** como motor, con **Kotlin + Jetpack Compose** y sin depender de Termux en tiempo de ejecución. El proyecto anterior (`screenrec-termux`) se mantiene intacto.
 
-## Objetivo
+## Arquitectura
 
-- Kotlin + Jetpack Compose.
-- Tile de Configuración rápida + pantalla de ajustes moderna.
-- scrcpy embebido en el APK (cliente + `scrcpy-server` + adb mínimo), ejecutado y supervisado por un Foreground Service.
-- Mismas funciones que `screenrec-termux`: resolución, FPS, códec, bitrate de video/audio, fuente de audio y prioridad/estabilidad.
-- Grabación configurable:
-  - **MKV + conversión final a MP4** (modo seguro por defecto).
-  - **MP4 directo** (opción rápida).
-- Guardado en `/sdcard/DCIM/ScreenRecorder` y registro en MediaStore.
-- Requisito: ADB por TCP activo en el dispositivo (127.0.0.1:5555 o puerto detectado).
+El repositorio está dividido en dos módulos:
 
-## Estado
+- **`:backend`** (`com.josefo.screenrec.backend`): motor y lógica de grabación.
+  - `recorder/RecordingService.kt`: Foreground Service (`FOREGROUND_SERVICE_SPECIAL_USE`), notificación con acción **Detener**, wake lock, ciclo de vida de scrcpy, finalización y publicación.
+  - `scrcpy/ScrcpyEngine.kt`: argumentos de scrcpy, entorno aislado, parada limpia con `SIGINT`.
+  - `adb/AdbClient.kt`: detecta el puerto ADB TCP (`service.adb.tcp.port`, por defecto `5555`), levanta un **servidor adb propio en el puerto 5038** (`ANDROID_ADB_SERVER_PORT`) y reintenta hasta que el dispositivo esté autorizado.
+  - `media/MkvRemuxer.kt`: conversión MKV → MP4 con FFmpeg embebido (copia video, recodifica audio a AAC).
+  - `media/MediaStorePublisher.kt`: publica el resultado en `DCIM/ScreenRecorder` vía MediaStore.
+  - `config/RecordingPreferences.kt`, `model/RecordingConfig.kt`, `model/RecordingState.kt`: preferencias, configuración y estado persistente.
+  - `tools/BundledTools.kt`: resolución de binarios embebidos, extracción de `scrcpy-server`, entorno (`HOME`, `TMPDIR`, `LD_LIBRARY_PATH`, puerto adb).
+- **`:frontend`** (`com.josefo.screenrec`): interfaz y componentes Android.
+  - `ui/SettingsScreen.kt`, `ui/SettingsViewModel.kt`, tema Material 3 con color dinámico.
+  - `tile/ScreenTileService.kt`: tile de Configuración rápida (iniciar/detener, estado activo, subtítulo con resolución/FPS/códec).
+  - `tile/StateReceiver.kt`: actualiza el tile cuando cambia el estado.
+  - `MainActivity`, `CollapseActivity`, `ScreenRecApplication`.
 
-Proyecto nuevo en fase inicial de diseño/scaffolding. El proyecto anterior (`screenrec-termux`) se mantiene intacto como implementación basada en Termux.
+## Funciones
+
+- Resolución: **720p / 1080p / 1440p / 4K** (limitada por el lado menor de la pantalla).
+- FPS: **30 / 60 / 90 / 120**.
+- Códec: **H.264 / H.265 (HEVC)**.
+- Bitrate de video configurable (0 = automático, hasta 100 Mbps).
+- Audio: **interno (playback, con `--audio-dup`) / micrófono / interno + micrófono (`voice-performance`) / sin audio**.
+- Bitrate de audio: **128 / 256 / 320 kbps**.
+- Formato de salida:
+  - **MKV → MP4 (seguro, por defecto)**: graba en MKV y al detener convierte a MP4.
+  - **MP4 directo**: graba directamente en MP4 (`--audio-codec=aac`).
+  - **MKV sin convertir**: conserva el MKV original.
+- Guardado en `/sdcard/DCIM/ScreenRecorder` con registro en MediaStore (`video/mp4` o `video/x-matroska`).
+- Tile de Configuración rápida y notificación persistente con acción **Detener** (también funciona desde la pantalla de bloqueo/QS).
+
+## Requisitos en el dispositivo
+
+- Android 9+ (API 29+, compilado con SDK 36).
+- **ADB por TCP activo** en el dispositivo (`127.0.0.1:5555` o el puerto de `service.adb.tcp.port`). En HyperOS/MIUI suele requerir activar *Depuración inalámbrica* / *Depuración USB (configuración de seguridad)* según el equipo.
+- La primera vez que la app inicia una grabación (o se prueba la conexión ADB), su propio servidor adb genera una clave nueva y Android muestra el diálogo **«¿Permitir depuración por USB?»**. Pulsa **Aceptar** (la casilla *Permitir siempre desde esta computadora* ya viene marcada). La clave queda guardada en la app (`files/.android/adbkey`) y no vuelve a pedirse.
+
+La app **no usa Termux**: incluye en el APK el cliente scrcpy, `scrcpy-server`, adb y sus librerías, además de un FFmpeg mínimo para la conversión.
+
+## Compilar
+
+Requisitos: JDK 17, Android SDK (`compileSdk 36`).
+
+```bash
+./gradlew :frontend:assembleDebug
+```
+
+APK de depuración: `frontend/build/outputs/apk/debug/frontend-debug.apk`.
+
+En equipos MIUI/HyperOS la instalación por `adb install` desde PC puede fallar con `INSTALL_FAILED_USER_RESTRICTED`; en ese caso instala el APK usando un adb local en el dispositivo o habilita la opción correspondiente del sistema.
+
+Versiones principales: AGP `8.13.1`, Kotlin `2.2.20`, Compose BOM `2025.10.01`, Gradle `8.14.3`.
+
+## Binarios nativos
+
+Los binarios embebidos viven en `backend/src/main/jniLibs/arm64-v8a/`:
+
+- `libscrcpy_exec.so`: scrcpy `v5.0.1` + SDL3 estático headless.
+- `libffmpeg_exec.so`: FFmpeg mínimo (demuxer matroska, muxer mp4, decodificadores AAC/Opus/FLAC/H.264/HEVC, codificador AAC nativo).
+- `libadb_exec.so` + librerías privadas: adb de Termux empaquetado con `patchelf`.
+- `backend/src/main/assets/scrcpy-server`: `scrcpy-server-v5.0.1`.
+
+Los scripts de compilación/empaquetado y las notas de entorno están en [`native/`](native/README.md).
+
+## Notas de implementación
+
+- Al detener, la app envía `SIGINT` a scrcpy para que finalice correctamente el contenedor (cues/duración) antes de convertir y publicar.
+- En el modo MKV, scrcpy usa su códec de audio por defecto (Opus). La conversión MKV → MP4 copia el video sin recodificar y recodifica el audio a AAC con el bitrate elegido: el muxer MKV de scrcpy redondea timestamps a milisegundos y el stream-copy de AAC (frames de ~21,33 ms) a MP4 se pierde; Opus/AAC decodificados y reencodificados evitan ese problema.
+- En MP4 directo se graba con AAC directamente.
+- El estado de la grabación se guarda en `SharedPreferences`; si la app muere durante una grabación, al volver muestra un aviso de interrupción.
