@@ -66,7 +66,7 @@ object BundledTools {
             "HOME" to context.filesDir.absolutePath,
             "TMPDIR" to File(context.cacheDir, "tmp").absolutePath,
             // Use a private adb server port so the app never depends on (or
-            // collides with) another adb server such as Termux's on 5037.
+            // collides with) another adb server already using 5037.
             "ANDROID_ADB_SERVER_PORT" to ADB_SERVER_PORT,
             "SDL_VIDEODRIVER" to "dummy",
             "LC_ALL" to "C",

@@ -1,6 +1,6 @@
 # ScreenRec App
 
-Aplicación Android independiente para grabar pantalla usando **scrcpy** como motor, con **Kotlin + Jetpack Compose** y sin depender de Termux en tiempo de ejecución. El proyecto anterior (`screenrec-termux`) se mantiene intacto.
+Aplicación Android independiente para grabar pantalla usando **scrcpy** como motor, con **Kotlin + Jetpack Compose**.
 
 ## Arquitectura
 
@@ -44,7 +44,7 @@ El repositorio está dividido en dos módulos:
 > **Sobre los puertos:** `5555` es el puerto de **adbd** en el dispositivo (por eso la app muestra el serial `127.0.0.1:5555`). El puerto `5038` es el **servidor adb interno de la app** (`ANDROID_ADB_SERVER_PORT`), es decir, el canal local entre el cliente adb embebido y scrcpy; no es el puerto de depuración del teléfono.
 - La primera vez que la app inicia una grabación (o se prueba la conexión ADB), su propio servidor adb genera una clave nueva y Android muestra el diálogo **«¿Permitir depuración por USB?»**. Pulsa **Aceptar** (la casilla *Permitir siempre desde esta computadora* ya viene marcada). La clave queda guardada en la app (`files/.android/adbkey`) y no vuelve a pedirse.
 
-La app **no usa Termux**: incluye en el APK el cliente scrcpy, `scrcpy-server`, adb y sus librerías, además de un FFmpeg mínimo para la conversión.
+Todo el motor de grabación va incluido en el APK: el cliente scrcpy, `scrcpy-server`, adb con sus librerías, además de un FFmpeg mínimo para la conversión. La app no necesita aplicaciones externas ni servidores adicionales.
 
 ## Compilar
 
@@ -66,7 +66,7 @@ Los binarios embebidos viven en `backend/src/main/jniLibs/arm64-v8a/`:
 
 - `libscrcpy_exec.so`: scrcpy `v5.0.1` + SDL3 estático headless.
 - `libffmpeg_exec.so`: FFmpeg mínimo (demuxer matroska, muxer mp4, decodificadores AAC/Opus/FLAC/H.264/HEVC, codificador AAC nativo).
-- `libadb_exec.so` + librerías privadas: adb de Termux empaquetado con `patchelf`.
+- `libadb_exec.so` + librerías privadas: adb 37.0.1 empaquetado con `patchelf` junto a su cierre de librerías compartidas.
 - `backend/src/main/assets/scrcpy-server`: `scrcpy-server-v5.0.1`.
 
 Los scripts de compilación/empaquetado y las notas de entorno están en [`native/`](native/README.md).
@@ -77,3 +77,7 @@ Los scripts de compilación/empaquetado y las notas de entorno están en [`nativ
 - En el modo MKV, scrcpy usa su códec de audio por defecto (Opus). La conversión MKV → MP4 copia el video sin recodificar y recodifica el audio a AAC con el bitrate elegido: el muxer MKV de scrcpy redondea timestamps a milisegundos y el stream-copy de AAC (frames de ~21,33 ms) a MP4 se pierde; Opus/AAC decodificados y reencodificados evitan ese problema.
 - En MP4 directo se graba con AAC directamente.
 - El estado de la grabación se guarda en `SharedPreferences`; si la app muere durante una grabación, al volver muestra un aviso de interrupción.
+
+## Versión para Termux
+
+También existe la versión anterior basada en Termux, mantenida como proyecto aparte: <https://github.com/jose-alejandro-loaiza-lopez/screenrec-termux>

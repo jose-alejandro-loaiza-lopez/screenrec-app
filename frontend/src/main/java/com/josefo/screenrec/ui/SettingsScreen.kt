@@ -192,7 +192,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
             item { AdbCard(adbStatus, onCheckAdb = viewModel::checkAdb) }
             item {
                 Text(
-                    text = "El APK incluye scrcpy, scrcpy-server y adb embebidos. No necesita Termux.",
+                    text = "El APK incluye scrcpy, scrcpy-server, adb y FFmpeg embebidos para grabar y convertir sin aplicaciones externas.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -215,7 +215,7 @@ private fun Header() {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "scrcpy embebido • sin Termux",
+                text = "scrcpy embebido • grabación local",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

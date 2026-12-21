@@ -7,7 +7,7 @@
 #   - AAC in scrcpy's MKV has millisecond-rounded timestamps that cannot be
 #     stream-copied into MP4, so re-encoding audio is intentional.
 #
-# Originally built on-device with Termux clang (Android aarch64, static).
+# Originally built on-device with Android NDK clang (aarch64, static).
 # Usage: native/build-ffmpeg.sh
 set -euo pipefail
 

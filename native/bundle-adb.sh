@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Packages Termux's adb plus all its non-system shared libraries into a
+# Packages an adb binary plus all its non-system shared libraries into a
 # self-contained directory that Android can execute from the app's native lib
 # directory (libadb_exec.so + lib*.so siblings, resolved via LD_LIBRARY_PATH).
 #
 # There is no /data/local/tmp execution (noexec) and system linker namespace
-# rules prevent running Termux binaries directly, so:
+# rules prevent running binaries with private libs directly, so:
 #   - the binary and its private libs are renamed/copied into jniLibs/arm64-v8a
 #   - versioned libz / libzstd are renamed to libz.so / libzstd.so with patchelf
 #     and their SONAMEs / NEEDED entries updated accordingly.
 #
-# Requirements: Termux with `adb` and `patchelf` installed, running as the
-# Termux user (run-as com.termux on a non-rooted device).
+# Requirements: a shell with `adb` and `patchelf` installed, able to read the
+# adb binary and its private libraries (ADB_PREFIX points to the install prefix
+# whose bin/adb and lib/ are used; defaults to $HOME/../usr).
 # Usage: native/bundle-adb.sh [output-dir]
 set -euo pipefail
 
-PRE="${TERMUX_PREFIX:-/data/data/com.termux/files/usr}"
+PRE="${ADB_PREFIX:-$HOME/../usr}"
 OUT="${1:-$HOME/adb-final}"
 WORK="$HOME/adb-work"
 mkdir -p "$WORK"

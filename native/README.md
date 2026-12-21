@@ -8,19 +8,19 @@ Android extracts them to `nativeLibraryDir`, where they are executable):
 | --- | --- | --- |
 | `libscrcpy_exec.so` | scrcpy `v5.0.1` client + static headless SDL3 | Links only system libs (`libm`, `libandroid`, `liblog`, `libdl`, `libc`). |
 | `libffmpeg_exec.so` | minimal FFmpeg (same source tree used by scrcpy) | `matroska` demuxer, `mp4` muxer, H.264/HEVC/AAC/Opus/FLAC/PCM decoders, native AAC encoder, `aac_adtstoasc`. No video re-encoding, no zlib. |
-| `libadb_exec.so` + 58 `lib*.so` | Termux `adb` (37.0.1) and its private shared-library closure | Versioned `libz`/`libzstd` renamed and re-linked with `patchelf`. |
+| `libadb_exec.so` + 58 `lib*.so` | `adb` 37.0.1 and its private shared-library closure | Versioned `libz`/`libzstd` renamed and re-linked with `patchelf`. |
 | `backend/src/main/assets/scrcpy-server` | official `scrcpy-server-v5.0.1` release jar | Pushed by scrcpy to `/data/local/tmp/scrcpy-server.jar` on the device. |
 
 ## Build environment
 
-Built on-device in Termux with Android NDK clang (aarch64-linux-android29).
+Built on-device with Android NDK clang (aarch64-linux-android29).
 Sources live under `$HOME/srbuild/src/{sdl,scrcpy,ffmpeg}`.
 
 - scrcpy source: <https://github.com/Genymobile/scrcpy> tag `v5.0.1`
 - scrcpy-server: <https://github.com/Genymobile/scrcpy/releases> `scrcpy-server-v5.0.1`
 - SDL3: <https://github.com/libsdl-org/SDL> (built static, non-Android console build; see script comments)
 - FFmpeg: <https://ffmpeg.org> (configured in `build-ffmpeg.sh`)
-- Termux packages: `adb`, `patchelf`, `clang`, `cmake`, `ninja`, `meson`, `pkg-config`
+- Build tools: `adb`, `patchelf`, `clang`, `cmake`, `ninja`, `meson`, `pkg-config`
 
 ## Scripts
 
@@ -31,7 +31,7 @@ native/bundle-adb.sh          # -> libadb_exec.so + lib*.so closure
 ```
 
 Each script accepts overrides via environment variables (`SRC_ROOT`, `CC`,
-`CXX`, `JOBS`, `TERMUX_PREFIX`, ...). After building, copy the resulting files
+`CXX`, `JOBS`, `ADB_PREFIX`, ...). After building, copy the resulting files
 into `backend/src/main/jniLibs/arm64-v8a/` (for adb, copy the whole output
 directory) and rebuild the APK with `./gradlew :frontend:assembleDebug`.
 
