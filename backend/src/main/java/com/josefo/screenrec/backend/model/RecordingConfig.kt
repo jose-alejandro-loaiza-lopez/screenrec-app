@@ -69,6 +69,7 @@ data class RecordingConfig(
     val audioSource: AudioSource = AudioSource.PLAYBACK,
     val outputFormat: OutputFormat = OutputFormat.MKV_CONVERT_MP4,
     val processPriority: ProcessPriority = ProcessPriority.VERY_HIGH,
+    val adbAutoConnect: Boolean = true,
 ) {
     fun summary(): String =
         "${resolution.label} • ${fps.value}fps • ${videoCodec.label} • ${outputFormat.label}"

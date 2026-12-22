@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -209,7 +210,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
                     }
                 }
             }
-            item { AdbCard(adbStatus, onCheckAdb = viewModel::checkAdb) }
+            item {
+                AdbCard(
+                    adbStatus = adbStatus,
+                    autoConnect = config.adbAutoConnect,
+                    onAutoConnectChange = { enabled ->
+                        viewModel.updateConfig { it.copy(adbAutoConnect = enabled) }
+                    },
+                    onCheckAdb = viewModel::checkAdb,
+                )
+            }
             item {
                 Text(
                     text = "El APK incluye scrcpy, scrcpy-server, adb y FFmpeg embebidos para grabar y convertir sin aplicaciones externas.",
@@ -434,7 +444,12 @@ private fun BitrateCard(config: RecordingConfig, viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun AdbCard(adbStatus: AdbUiStatus, onCheckAdb: () -> Unit) {
+private fun AdbCard(
+    adbStatus: AdbUiStatus,
+    autoConnect: Boolean,
+    onAutoConnectChange: (Boolean) -> Unit,
+    onCheckAdb: () -> Unit,
+) {
     SectionCard(
         title = "Conexión ADB",
         subtitle = "La app usa su propio servidor adb interno en el puerto ${BundledTools.ADB_SERVER_PORT} " +
@@ -475,6 +490,29 @@ private fun AdbCard(adbStatus: AdbUiStatus, onCheckAdb: () -> Unit) {
                     )
                 }
             }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Conectar ADB automáticamente",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Al reiniciar el teléfono y antes de grabar intenta levantar el servidor adb interno y conectar al ADB TCP. " +
+                        "Si está desactivado, debes pulsar «Probar conexión ADB» antes de grabar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = autoConnect,
+                onCheckedChange = onAutoConnectChange,
+            )
         }
         OutlinedButton(
             onClick = onCheckAdb,

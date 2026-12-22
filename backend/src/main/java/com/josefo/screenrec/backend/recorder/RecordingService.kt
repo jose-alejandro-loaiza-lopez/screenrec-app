@@ -88,6 +88,9 @@ class RecordingService : Service() {
         stopRequested = false
         recordingStarted = false
         synchronized(logLock) { logLines.clear() }
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ERROR_ID)
+        }
 
         val starting = RecordingState.Starting(System.currentTimeMillis())
         screenRecorder.updateState(starting)
@@ -95,9 +98,9 @@ class RecordingService : Service() {
             startForegroundCompat(buildNotification(starting))
         } catch (t: Throwable) {
             Log.e(TAG, "No se pudo iniciar el servicio en primer plano", t)
-            screenRecorder.updateState(
-                RecordingState.Error(t.message ?: "Android bloqueó el inicio en segundo plano"),
-            )
+            val message = t.message ?: "Android bloqueó el inicio en segundo plano"
+            screenRecorder.updateState(RecordingState.Error(message))
+            notifyFailure(message)
             stopSelf()
             return
         }
@@ -144,7 +147,11 @@ class RecordingService : Service() {
         var readerJob: Job? = null
         try {
             val config = screenRecorder.config.value
-            val serial = screenRecorder.adbClient.ensureConnected().getOrThrow()
+            val serial = screenRecorder.adbClient.ensureConnected(
+                timeoutMs = if (config.adbAutoConnect) 60_000L else 10_000L,
+                autoConnect = config.adbAutoConnect,
+                waitForAuthorization = true,
+            ).getOrThrow()
             if (stopRequested) {
                 screenRecorder.updateState(RecordingState.Idle)
                 return
@@ -168,6 +175,7 @@ class RecordingService : Service() {
                 readerJob.join()
                 val detail = logTail().ifBlank { "scrcpy terminó antes de iniciar la grabación" }
                 screenRecorder.updateState(RecordingState.Error(detail))
+                notifyFailure(detail)
                 return
             }
 
@@ -188,9 +196,9 @@ class RecordingService : Service() {
                     screenRecorder.setLastSavedPath(path)
                     screenRecorder.updateState(RecordingState.Idle)
                 }.onFailure { error ->
-                    screenRecorder.updateState(
-                        RecordingState.Error(error.message ?: "No se pudo guardar la grabación"),
-                    )
+                    val message = error.message ?: "No se pudo guardar la grabación"
+                    screenRecorder.updateState(RecordingState.Error(message))
+                    notifyFailure(message)
                 }
             } else {
                 val detail = logTail().ifBlank { "scrcpy terminó con código $exitCode" }
@@ -205,12 +213,15 @@ class RecordingService : Service() {
                     if (partial != null) append("\nArchivo parcial: $partial")
                 }
                 screenRecorder.updateState(RecordingState.Error(message, partial))
+                notifyFailure(message)
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             Log.e(TAG, "Error en grabación", t)
-            screenRecorder.updateState(RecordingState.Error(t.message ?: "Error al grabar"))
+            val message = t.message ?: "Error al grabar"
+            screenRecorder.updateState(RecordingState.Error(message))
+            notifyFailure(message)
         } finally {
             activeSession = null
             runCatching { readerJob?.cancel() }
@@ -326,7 +337,32 @@ class RecordingService : Service() {
         }
     }
 
+    private fun notifyFailure(message: String) {
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val contentIntent = packageManager.getLaunchIntentForPackage(packageName)?.let {
+                PendingIntent.getActivity(this, 2, it, flags)
+            }
+            val summary = message.lineSequence()
+                .firstOrNull { it.isNotBlank() }
+                ?.take(180)
+                ?: "No se pudo iniciar la grabación"
+            val builder = NotificationCompat.Builder(this, CHANNEL_ERROR_ID)
+                .setSmallIcon(R.drawable.ic_rec_notification)
+                .setContentTitle("No se pudo grabar")
+                .setContentText(summary)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message.take(400)))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+            if (contentIntent != null) builder.setContentIntent(contentIntent)
+            nm.notify(NOTIF_ERROR_ID, builder.build())
+        }
+    }
+
     private fun createNotificationChannel() {
+        val nm = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Grabación de pantalla",
@@ -335,7 +371,16 @@ class RecordingService : Service() {
             description = "Notificación mientras se graba la pantalla"
             setShowBadge(false)
         }
-        getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        nm?.createNotificationChannel(channel)
+        val errorChannel = NotificationChannel(
+            CHANNEL_ERROR_ID,
+            "Errores de grabación",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Avisos cuando no se pudo iniciar o guardar una grabación"
+            setShowBadge(true)
+        }
+        nm?.createNotificationChannel(errorChannel)
     }
 
     private fun startForegroundCompat(notification: Notification) {
@@ -406,7 +451,9 @@ class RecordingService : Service() {
     companion object {
         private const val TAG = "ScreenRecService"
         private const val CHANNEL_ID = "screenrec_recording"
+        private const val CHANNEL_ERROR_ID = "screenrec_errors"
         private const val NOTIF_ID = 4101
+        private const val NOTIF_ERROR_ID = 4102
         const val ACTION_START = "com.josefo.screenrec.action.START"
         const val ACTION_STOP = "com.josefo.screenrec.action.STOP"
 

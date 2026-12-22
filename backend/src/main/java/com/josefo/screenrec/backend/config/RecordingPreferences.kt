@@ -45,6 +45,7 @@ class RecordingPreferences(context: Context) {
             prefs.getString(KEY_PRIORITY, null),
             ProcessPriority.VERY_HIGH,
         ),
+        adbAutoConnect = prefs.getBoolean(KEY_ADB_AUTO_CONNECT, true),
     )
 
     private fun save(config: RecordingConfig) {
@@ -57,6 +58,7 @@ class RecordingPreferences(context: Context) {
             .putString(KEY_ASOURCE, config.audioSource.name)
             .putString(KEY_FORMAT, config.outputFormat.name)
             .putString(KEY_PRIORITY, config.processPriority.name)
+            .putBoolean(KEY_ADB_AUTO_CONNECT, config.adbAutoConnect)
             .apply()
     }
 
@@ -75,6 +77,7 @@ class RecordingPreferences(context: Context) {
         private const val KEY_ASOURCE = "audio_source"
         private const val KEY_FORMAT = "output_format"
         private const val KEY_PRIORITY = "process_priority"
+        private const val KEY_ADB_AUTO_CONNECT = "adb_auto_connect"
 
         val AUDIO_BITRATES = listOf(128, 256, 320)
     }

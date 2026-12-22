@@ -48,7 +48,11 @@ El repositorio está dividido en dos módulos:
 - **Prioridad del proceso**: Muy alta (`-10`), Alta (`-5`), Normal (`0`), Baja (`5`) o Muy baja (`10`). Se aplica con `renice` absoluto al proceso de la app y a `scrcpy`/`ffmpeg`; si el sistema no permite subirla, continúa con la heredada.
 - **Wake locks**: mantiene `PARTIAL_WAKE_LOCK` (CPU) y `WifiLock` (`WIFI_MODE_FULL_HIGH_PERF`) durante inicio, grabación, conversión y publicación.
 - Guardado en `/sdcard/DCIM/ScreenRecorder` con registro en MediaStore (`video/mp4` o `video/x-matroska`).
-- Tile de Configuración rápida con estado visible (**Iniciando… / Grabando pantalla / Deteniendo…**) y notificación persistente con acción **Detener**.
+- Tile de Configuración rápida con estado visible (**Iniciando… / Grabando pantalla / Deteniendo… / Error**) y notificación persistente con acción **Detener**.
+- **Conexión ADB automática configurable** (activada por defecto):
+  - Al reiniciar el teléfono, un `BootReceiver` intenta únicamente conectar ADB (nunca inicia una grabación) si la opción está activada y la app ya tiene una clave ADB autorizada.
+  - Antes de grabar se comprueba rápido si el puerto ADB TCP responde; si no está activo, falla al instante con una notificación **«No se pudo grabar»** y el tile muestra **Error**, sin quedarse en «Iniciando…».
+  - Si la opción está desactivada, la app no intenta conectar ADB automáticamente: hay que pulsar **Probar conexión ADB** antes de grabar; si no hay conexión, la grabación falla con el mismo aviso.
 - El temporizador de la UI empieza en `00:00:00` en cuanto scrcpy abre el archivo de grabación (no cuando se lanza el proceso).
 
 ## Requisitos en el dispositivo
@@ -58,6 +62,7 @@ El repositorio está dividido en dos módulos:
 
 > **Sobre los puertos:** `5555` es el puerto de **adbd** en el dispositivo (por eso la app muestra el serial `127.0.0.1:5555`). El puerto `5038` es el **servidor adb interno de la app** (`ANDROID_ADB_SERVER_PORT`), es decir, el canal local entre el cliente adb embebido y scrcpy; no es el puerto de depuración del teléfono.
 - La primera vez que la app inicia una grabación (o se prueba la conexión ADB), su propio servidor adb genera una clave nueva y Android muestra el diálogo **«¿Permitir depuración por USB?»**. Pulsa **Aceptar** (la casilla *Permitir siempre desde esta computadora* ya viene marcada). La clave queda guardada en la app (`files/.android/adbkey`) y no vuelve a pedirse.
+- Tras un reinicio, el ADB TCP del dispositivo puede quedar desactivado (según el fabricante). La app puede intentar reconectarlo automáticamente si activas **Conectar ADB automáticamente** en la tarjeta **Conexión ADB**; aun así, el sistema operativo debe tener el puerto ADB TCP disponible. La app no puede activar por sí sola la depuración inalámbrica sin permisos del sistema.
 
 Todo el motor de grabación va incluido en el APK: el cliente scrcpy, `scrcpy-server`, adb con sus librerías, además de un FFmpeg mínimo para la conversión. La app no necesita aplicaciones externas ni servidores adicionales.
 

@@ -73,9 +73,9 @@ class ScreenTileService : TileService() {
             )
             is RecordingState.Error -> TileVisual(
                 active = false,
-                label = "Grabar pantalla",
+                label = "Error",
                 description = "Error de grabación, toca para reintentar",
-                subtitle = "Error: revisa ADB",
+                subtitle = "No se pudo grabar",
             )
         }
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
