@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Videocam
@@ -84,6 +85,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
     val state by viewModel.recordingState.collectAsStateWithLifecycle()
     val lastSavedPath by viewModel.lastSavedPath.collectAsStateWithLifecycle()
     val adbStatus by viewModel.adbStatus.collectAsStateWithLifecycle()
+    val shizukuGrantState by viewModel.shizukuGrantState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val notificationPermission = rememberLauncherForActivityResult(
@@ -213,10 +215,12 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
             item {
                 AdbCard(
                     adbStatus = adbStatus,
+                    shizukuGrantState = shizukuGrantState,
                     autoConnect = config.adbAutoConnect,
                     onAutoConnectChange = { enabled ->
                         viewModel.updateConfig { it.copy(adbAutoConnect = enabled) }
                     },
+                    onGrantWithShizuku = viewModel::grantSpecialPermissionWithShizuku,
                     onCheckAdb = viewModel::checkAdb,
                 )
             }
@@ -446,8 +450,10 @@ private fun BitrateCard(config: RecordingConfig, viewModel: SettingsViewModel) {
 @Composable
 private fun AdbCard(
     adbStatus: AdbUiStatus,
+    shizukuGrantState: ShizukuGrantState,
     autoConnect: Boolean,
     onAutoConnectChange: (Boolean) -> Unit,
+    onGrantWithShizuku: () -> Unit,
     onCheckAdb: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -524,9 +530,9 @@ private fun AdbCard(
                 "Permiso especial WRITE_SECURE_SETTINGS: concedido. La app puede reactivar la " +
                     "depuración inalámbrica y reconectar ADB tras reiniciar aunque esté desactivada."
             } else {
-                "Permiso especial WRITE_SECURE_SETTINGS: no concedido. Concédelo una vez con: " +
-                    "adb shell pm grant ${context.packageName} " +
-                    "android.permission.WRITE_SECURE_SETTINGS (o desde Shizuku) para reactivar la " +
+                "Permiso especial WRITE_SECURE_SETTINGS: no concedido. Pulsa «Conceder con Shizuku» " +
+                    "o ejecuta: adb shell pm grant ${context.packageName} " +
+                    "android.permission.WRITE_SECURE_SETTINGS para reactivar la " +
                     "depuración inalámbrica y reconectar ADB tras reiniciar aunque esté desactivada."
             },
             style = MaterialTheme.typography.bodySmall,
@@ -536,6 +542,35 @@ private fun AdbCard(
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
+        if (!secureSettingsGranted) {
+            Button(
+                onClick = onGrantWithShizuku,
+                enabled = shizukuGrantState !is ShizukuGrantState.Working,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                if (shizukuGrantState is ShizukuGrantState.Working) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Concediendo con Shizuku…")
+                } else {
+                    Icon(Icons.Rounded.Security, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Conceder con Shizuku")
+                }
+            }
+            if (shizukuGrantState is ShizukuGrantState.Error) {
+                Text(
+                    text = shizukuGrantState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         OutlinedButton(
             onClick = onCheckAdb,
             enabled = adbStatus !is AdbUiStatus.Checking,

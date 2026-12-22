@@ -59,7 +59,7 @@ El repositorio está dividido en dos módulos:
     ```bash
     adb shell pm grant com.josefo.screenrec android.permission.WRITE_SECURE_SETTINGS
     ```
-    También se puede conceder desde Shizuku. La tarjeta **Conexión ADB** muestra si el permiso está concedido.
+    También se puede conceder desde Shizuku pulsando **Conceder con Shizuku** en la tarjeta **Conexión ADB**: la app solicita autorización a Shizuku y ejecuta `pm grant` con identidad shell. La tarjeta muestra si el permiso está concedido.
   - Requiere que la clave adb de la app ya haya sido autorizada una vez y que la depuración inalámbrica esté disponible en el sistema.
   - La clave adb de la app se identifica como `screenrecorder@localhost` en la lista de **Dispositivos vinculados** de la depuración inalámbrica (las autorizaciones nuevas; una entrada antigua guardada como `u0_aNNN@localhost` conserva el nombre con el que se autorizó).
 - El temporizador de la UI empieza en `00:00:00` en cuanto scrcpy abre el archivo de grabación (no cuando se lanza el proceso).
