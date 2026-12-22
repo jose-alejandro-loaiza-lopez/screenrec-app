@@ -53,6 +53,14 @@ El repositorio está dividido en dos módulos:
   - Al reiniciar el teléfono, un `BootReceiver` intenta únicamente conectar ADB (nunca inicia una grabación) si la opción está activada y la app ya tiene una clave ADB autorizada.
   - Antes de grabar se comprueba rápido si el puerto ADB TCP responde; si no está activo, falla al instante con una notificación **«No se pudo grabar»** y el tile muestra **Error**, sin quedarse en «Iniciando…».
   - Si la opción está desactivada, la app no intenta conectar ADB automáticamente: hay que pulsar **Probar conexión ADB** antes de grabar; si no hay conexión, la grabación falla con el mismo aviso.
+- **Reconexión tras reinicio con depuración inalámbrica desactivada** (Android 13+ y permiso especial):
+  - Si la app tiene el permiso especial `WRITE_SECURE_SETTINGS`, escribe `adb_wifi_enabled=1`, `adb_enabled=1` y `adb_allowed_connection_time=0` en `Settings.Global`, descubre el puerto TLS local de depuración inalámbrica vía mDNS/NSD (`_adb-tls-connect._tcp`) y conecta con el adb embebido (mecanismo equivalente al autoarranque sin root de Shizuku).
+  - El permiso se concede una sola vez (no aparece en diálogos normales):
+    ```bash
+    adb shell pm grant com.josefo.screenrec android.permission.WRITE_SECURE_SETTINGS
+    ```
+    También se puede conceder desde Shizuku. La tarjeta **Conexión ADB** muestra si el permiso está concedido.
+  - Requiere que la clave adb de la app ya haya sido autorizada una vez y que la depuración inalámbrica esté disponible en el sistema.
 - El temporizador de la UI empieza en `00:00:00` en cuanto scrcpy abre el archivo de grabación (no cuando se lanza el proceso).
 
 ## Requisitos en el dispositivo

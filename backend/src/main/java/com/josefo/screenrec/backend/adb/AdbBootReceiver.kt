@@ -8,7 +8,6 @@ import com.josefo.screenrec.backend.ScreenRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -17,6 +16,10 @@ import java.io.File
  * After a reboot, only tries to warm up the app's private adb server and
  * connect to the device's adbd when the "auto-connect ADB" setting is enabled.
  * It NEVER starts RecordingService or a recording.
+ *
+ * If the app holds WRITE_SECURE_SETTINGS (Android 13+), AdbClient can also
+ * re-enable wireless debugging and find its TLS port via mDNS, like Shizuku's
+ * non-root autostart.
  */
 class AdbBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -38,27 +41,19 @@ class AdbBootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                var lastError: String? = null
-                for (attempt in 0 until 3) {
-                    val result = withTimeoutOrNull(4_500L) {
-                        recorder.adbClient.ensureConnected(
-                            timeoutMs = 3_500L,
-                            autoConnect = true,
-                            waitForAuthorization = false,
-                        )
-                    }
-                    if (result != null && result.isSuccess) {
-                        Log.i(TAG, "ADB auto-conectado tras reinicio: ${result.getOrNull()}")
-                        return@launch
-                    }
-                    lastError = result?.exceptionOrNull()?.message ?: "tiempo agotado"
-                    // If adbd is not listening at all, retry a couple of times in
-                    // case it starts a little after BOOT_COMPLETED. Any other
-                    // error (unauthorized, etc.) is final for the boot attempt.
-                    if (!lastError.contains("no está activo", ignoreCase = true)) break
-                    if (attempt < 2) delay(1_200L)
+                val result = withTimeoutOrNull(9_000L) {
+                    recorder.adbClient.ensureConnected(
+                        timeoutMs = 5_000L,
+                        autoConnect = true,
+                        waitForAuthorization = false,
+                    )
                 }
-                Log.w(TAG, "No se pudo auto-conectar ADB tras reinicio: $lastError")
+                if (result != null && result.isSuccess) {
+                    Log.i(TAG, "ADB auto-conectado tras reinicio: ${result.getOrNull()}")
+                } else {
+                    val error = result?.exceptionOrNull()?.message ?: "tiempo agotado"
+                    Log.w(TAG, "No se pudo auto-conectar ADB tras reinicio: $error")
+                }
             } finally {
                 pendingResult.finish()
             }

@@ -450,10 +450,15 @@ private fun AdbCard(
     onAutoConnectChange: (Boolean) -> Unit,
     onCheckAdb: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val secureSettingsGranted = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.WRITE_SECURE_SETTINGS,
+    ) == PackageManager.PERMISSION_GRANTED
     SectionCard(
         title = "Conexión ADB",
         subtitle = "La app usa su propio servidor adb interno en el puerto ${BundledTools.ADB_SERVER_PORT} " +
-            "y se conecta al ADB TCP del dispositivo (normalmente 127.0.0.1:5555).",
+            "y se conecta al ADB TCP del dispositivo (127.0.0.1:5555 o el puerto de depuración inalámbrica).",
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -514,6 +519,23 @@ private fun AdbCard(
                 onCheckedChange = onAutoConnectChange,
             )
         }
+        Text(
+            text = if (secureSettingsGranted) {
+                "Permiso especial WRITE_SECURE_SETTINGS: concedido. La app puede reactivar la " +
+                    "depuración inalámbrica y reconectar ADB tras reiniciar aunque esté desactivada."
+            } else {
+                "Permiso especial WRITE_SECURE_SETTINGS: no concedido. Concédelo una vez con: " +
+                    "adb shell pm grant ${context.packageName} " +
+                    "android.permission.WRITE_SECURE_SETTINGS (o desde Shizuku) para reactivar la " +
+                    "depuración inalámbrica y reconectar ADB tras reiniciar aunque esté desactivada."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (secureSettingsGranted) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
         OutlinedButton(
             onClick = onCheckAdb,
             enabled = adbStatus !is AdbUiStatus.Checking,
