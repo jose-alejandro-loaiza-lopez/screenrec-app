@@ -120,6 +120,12 @@ class AdbClient(private val context: Context) {
         waitForAuthorization: Boolean = true,
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
+            // adb reads LOGNAME/HOSTNAME when it starts, so restart the private
+            // server once after an update that changes the advertised key name.
+            if (adbPrefs.getString(KEY_ADB_KEY_NAME, null) != BundledTools.ADB_KEY_NAME) {
+                run(listOf("kill-server"), timeoutMs = 5_000L)
+                adbPrefs.edit().putString(KEY_ADB_KEY_NAME, BundledTools.ADB_KEY_NAME).apply()
+            }
             run(listOf("start-server"), timeoutMs = 10_000L)
 
             if (!autoConnect) {
@@ -315,5 +321,6 @@ class AdbClient(private val context: Context) {
     companion object {
         private const val TAG = "ScreenRecAdb"
         private const val KEY_LAST_SERIAL = "last_serial"
+        private const val KEY_ADB_KEY_NAME = "adb_key_name"
     }
 }

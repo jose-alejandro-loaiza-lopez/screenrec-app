@@ -65,6 +65,12 @@ object BundledTools {
             "PATH" to "$nativeDir:/system/bin:/system/xbin:/vendor/bin",
             "HOME" to context.filesDir.absolutePath,
             "TMPDIR" to File(context.cacheDir, "tmp").absolutePath,
+            // adb derives the public-key comment as LOGNAME@HOSTNAME. Android
+            // shows that comment as the device name in Wireless debugging >
+            // Paired devices, so present the app as screenrecorder@localhost
+            // instead of the default u0_aNNN@localhost.
+            "LOGNAME" to ADB_KEY_NAME,
+            "HOSTNAME" to ADB_KEY_HOST,
             // Use a private adb server port so the app never depends on (or
             // collides with) another adb server already using 5037.
             "ANDROID_ADB_SERVER_PORT" to ADB_SERVER_PORT,
@@ -73,6 +79,8 @@ object BundledTools {
         )
     }
 
+    const val ADB_KEY_NAME = "screenrecorder"
+    const val ADB_KEY_HOST = "localhost"
     const val ADB_SERVER_PORT = "5038"
 
     fun logsDir(context: Context): File = File(context.filesDir, "logs").apply { mkdirs() }

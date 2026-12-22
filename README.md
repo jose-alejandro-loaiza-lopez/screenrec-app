@@ -61,6 +61,7 @@ El repositorio está dividido en dos módulos:
     ```
     También se puede conceder desde Shizuku. La tarjeta **Conexión ADB** muestra si el permiso está concedido.
   - Requiere que la clave adb de la app ya haya sido autorizada una vez y que la depuración inalámbrica esté disponible en el sistema.
+  - La clave adb de la app se identifica como `screenrecorder@localhost` en la lista de **Dispositivos vinculados** de la depuración inalámbrica (las autorizaciones nuevas; una entrada antigua guardada como `u0_aNNN@localhost` conserva el nombre con el que se autorizó).
 - El temporizador de la UI empieza en `00:00:00` en cuanto scrcpy abre el archivo de grabación (no cuando se lanza el proceso).
 
 ## Requisitos en el dispositivo
@@ -70,7 +71,7 @@ El repositorio está dividido en dos módulos:
 
 > **Sobre los puertos:** `5555` es el puerto de **adbd** en el dispositivo (por eso la app muestra el serial `127.0.0.1:5555`). El puerto `5038` es el **servidor adb interno de la app** (`ANDROID_ADB_SERVER_PORT`), es decir, el canal local entre el cliente adb embebido y scrcpy; no es el puerto de depuración del teléfono.
 - La primera vez que la app inicia una grabación (o se prueba la conexión ADB), su propio servidor adb genera una clave nueva y Android muestra el diálogo **«¿Permitir depuración por USB?»**. Pulsa **Aceptar** (la casilla *Permitir siempre desde esta computadora* ya viene marcada). La clave queda guardada en la app (`files/.android/adbkey`) y no vuelve a pedirse.
-- Tras un reinicio, el ADB TCP del dispositivo puede quedar desactivado (según el fabricante). La app puede intentar reconectarlo automáticamente si activas **Conectar ADB automáticamente** en la tarjeta **Conexión ADB**; aun así, el sistema operativo debe tener el puerto ADB TCP disponible. La app no puede activar por sí sola la depuración inalámbrica sin permisos del sistema.
+- Tras un reinicio, el ADB TCP del dispositivo puede quedar desactivado (según el fabricante). La app puede intentar reconectarlo automáticamente si activas **Conectar ADB automáticamente** en la tarjeta **Conexión ADB**; con el permiso especial `WRITE_SECURE_SETTINGS` también puede reactivar la depuración inalámbrica y reconectar por TLS.
 
 Todo el motor de grabación va incluido en el APK: el cliente scrcpy, `scrcpy-server`, adb con sus librerías, además de un FFmpeg mínimo para la conversión. La app no necesita aplicaciones externas ni servidores adicionales.
 
